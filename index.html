@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>Together 🤝 — Community Help Network</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#0a0f1e}
+  #root{height:100%;display:flex;justify-content:center}
+  ::-webkit-scrollbar{width:4px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:#334155;border-radius:4px}
+  input,textarea,select{-webkit-appearance:none;appearance:none;font-family:inherit}
+  button{cursor:pointer;font-family:inherit;border:none;background:none}
+  select option{background:#1e293b;color:white}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+  @keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes ping{75%,100%{transform:scale(1.5);opacity:0}}
+  .animate-pulse{animation:pulse 2s infinite}
+  .animate-slide-up{animation:slideUp 0.3s ease}
+  .animate-fade-in{animation:fadeIn 0.2s ease}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef,useCallback}=React;
+
+// ── DATA ─────────────────────────────────────────────────────────────────────
+const MOCK_USERS=[
+  {id:1,name:"Maya Chen",preferred:"Maya",pronouns:"she/her",avatar:"🌸",bio:"Community organizer and urban gardener. I believe in the power of neighbors helping neighbors.",helpBio:"I specialize in emotional support, garden help, and grocery runs for anyone who needs it.",communityBio:"Organized 3 block parties and run a weekly free produce stand every Saturday morning.",hobbies:["Gardening","Cooking","Yoga","Photography"],offers:["Emotional Support","Grocery Runs","Gardening Help","Meal Prep"],needs:[],theme:"rose",friends:[2,3],emergencyContact:{name:"Lin Chen",phone:"555-0192",relation:"Sister"},online:true},
+  {id:2,name:"James Okafor",preferred:"James",pronouns:"he/him",avatar:"🌍",bio:"Retired teacher, lifelong learner. My door is always open to those who need it.",helpBio:"Can drive people to appointments, help with tech issues, tutoring kids and adults alike.",communityBio:"Volunteer at the local library every Tuesday and help at the senior center on weekends.",hobbies:["Reading","Chess","Walking","History"],offers:["Rides","Tech Help","Tutoring","Companionship"],needs:[],theme:"sky",friends:[1],emergencyContact:{name:"Amara Okafor",phone:"555-0147",relation:"Daughter"},online:false},
+  {id:3,name:"Sofia Reyes",preferred:"Sof",pronouns:"she/they",avatar:"🦋",bio:"Mental health advocate and artist. Here to listen without judgment — always.",helpBio:"Trained crisis counselor. Available for emotional support, wellness check-ins, and crisis response.",communityBio:"Run a weekly mental health peer support group. Free to join, no registration needed.",hobbies:["Art","Hiking","Music","Journaling"],offers:["Emotional Support","Crisis Support","Company","Art Therapy"],needs:[],theme:"violet",friends:[1],emergencyContact:{name:"Marco Reyes",phone:"555-0231",relation:"Brother"},online:true},
+  {id:4,name:"Tom Nguyen",preferred:"Tom",pronouns:"he/him",avatar:"🔧",bio:"Handyman and DIY enthusiast. Love fixing things and helping people solve problems!",helpBio:"Home repairs, plumbing basics, electrical checks, furniture assembly — I've got tools and time.",communityBio:"Organize a neighborhood tool lending library. Anyone can borrow, free of charge.",hobbies:["Woodworking","Cycling","Cooking","Gaming"],offers:["Home Repairs","Moving Help","Tech Help","Heavy Lifting"],needs:["Company"],theme:"amber",friends:[],emergencyContact:{name:"Lily Nguyen",phone:"555-0318",relation:"Wife"},online:true},
+  {id:5,name:"Priya Sharma",preferred:"Priya",pronouns:"she/her",avatar:"🌺",bio:"Nurse and community health educator. Passionate about accessible healthcare for all.",helpBio:"First aid, health questions, medication guidance, and compassionate care for anyone in need.",communityBio:"Run free health screenings once a month at the community center.",hobbies:["Dance","Cooking","Reading","Meditation"],offers:["Medical Advice","First Aid","Health Support","Emotional Support"],needs:[],theme:"emerald",friends:[1,3],emergencyContact:{name:"Raj Sharma",phone:"555-0409",relation:"Husband"},online:true},
+];
+
+const HELP_CATEGORIES=["Medical Emergency","Mental Health Crisis","Physical Safety","Grocery / Errands","Transportation / Ride","Home Emergency","Emotional Support","Company / Loneliness","Tech Help","Home Repairs","Pet Care","Childcare / Babysitting","Food / Meals","Moving Help","Other"];
+const HELP_AREAS=["Downtown","North Side","South End","East Village","West Quarter","Riverside","Park District","Midtown","Lakeside","Old Town","Hillcrest","Harbor View"];
+const THEMES={
+  rose:{bg:"#3b0a1e",accent:"#f43f5e",soft:"rgba(244,63,94,0.15)",border:"rgba(244,63,94,0.3)"},
+  sky:{bg:"#0a1e35",accent:"#0ea5e9",soft:"rgba(14,165,233,0.15)",border:"rgba(14,165,233,0.3)"},
+  violet:{bg:"#1a0a35",accent:"#8b5cf6",soft:"rgba(139,92,246,0.15)",border:"rgba(139,92,246,0.3)"},
+  amber:{bg:"#2a1a00",accent:"#f59e0b",soft:"rgba(245,158,11,0.15)",border:"rgba(245,158,11,0.3)"},
+  emerald:{bg:"#0a2a1a",accent:"#10b981",soft:"rgba(16,185,129,0.15)",border:"rgba(16,185,129,0.3)"},
+  indigo:{bg:"#0f0a35",accent:"#6366f1",soft:"rgba(99,102,241,0.15)",border:"rgba(99,102,241,0.3)"},
+};
+const LC={red:"#ef4444",yellow:"#eab308",green:"#22c55e"};
+const LL={red:"🚨 Emergency",yellow:"⚠️ Important",green:"💚 Social"};
+const LBG={
+  red:{bg:"rgba(239,68,68,0.12)",border:"rgba(239,68,68,0.35)",color:"#fca5a5"},
+  yellow:{bg:"rgba(234,179,8,0.12)",border:"rgba(234,179,8,0.35)",color:"#fde047"},
+  green:{bg:"rgba(34,197,94,0.12)",border:"rgba(34,197,94,0.35)",color:"#86efac"},
+};
+
+const MOCK_REQUESTS=[
+  {id:1,userId:4,area:"North Side",level:"yellow",category:"Tech Help",description:"Need help setting up my new laptop",specificLocation:"42 Elm St, Apt 3B",fullReason:"My old laptop broke and I got a new one but can't set it up. I work from home and really need it working today. Would really appreciate any help!",accepted:false,time:"10 min ago"},
+  {id:2,userId:3,area:"Riverside",level:"red",category:"Mental Health Crisis",description:"Urgent — need someone with me right now",specificLocation:"Riverside Park, bench near the fountain",fullReason:"Having a very hard time right now. Please, I just need someone to be here with me. I'm okay physically but struggling emotionally.",accepted:false,time:"3 min ago"},
+  {id:3,userId:2,area:"East Village",level:"green",category:"Company / Loneliness",description:"Would love some company for afternoon tea",specificLocation:"88 Maple Ave — blue door",fullReason:"I've been feeling isolated lately and would love someone to come for tea and a chat. I make excellent biscuits! No pressure, just good conversation.",accepted:false,time:"25 min ago"},
+  {id:4,userId:5,area:"Park District",level:"yellow",category:"Grocery / Errands",description:"Need groceries picked up, can't leave home today",specificLocation:"14 Cedar Lane, Apt 2",fullReason:"I'm recovering from a minor surgery and can't drive or walk far. Need basic groceries and a prescription picked up from the pharmacy on Main St. Will pay back immediately.",accepted:false,time:"1 hr ago"},
+];
+
+const MAP_DOTS=[
+  {x:22,y:38,level:"red",area:"Riverside",reqId:2},
+  {x:55,y:48,level:"yellow",area:"North Side",reqId:1},
+  {x:78,y:26,level:"green",area:"East Village",reqId:3},
+  {x:38,y:70,level:"yellow",area:"Park District",reqId:4},
+  {x:68,y:72,level:"green",area:"South End",reqId:null},
+  {x:85,y:50,level:"green",area:"Lakeside",reqId:null},
+];
+
+const INIT_FORUMS=[
+  {id:"public",name:"🌍 Community Forum",public:true,messages:[
+    {id:1,userId:1,text:"Welcome everyone to our community forum! So glad we're all here together. 🌸",time:"2h ago"},
+    {id:2,userId:2,text:"Happy to be here. Anyone need a ride this weekend? I have spare time Saturday afternoon.",time:"1h ago"},
+    {id:3,userId:3,text:"Reminder: peer support group meets Thursday 6pm at the community center 💙 All welcome, no sign-up needed.",time:"45m ago"},
+    {id:4,userId:5,text:"Free health screenings this Sunday 10am–2pm at the community center. Blood pressure, blood sugar, and more. No appointment needed!",time:"20m ago"},
+  ]},
+  {id:"neighbors",name:"🏘️ Neighbors Network",public:true,messages:[
+    {id:1,userId:4,text:"Hey neighbors! The tool library now has a pressure washer if anyone needs it. Just message me to borrow.",time:"3h ago"},
+    {id:2,userId:1,text:"Produce stand has extra tomatoes and zucchini this week. Come grab some Saturday morning!",time:"1h ago"},
+  ]},
+];
+
+const INIT_DMS={};
+
+const EVENTS_INIT=[
+  {id:1,userId:1,title:"🌱 Community Garden Morning",date:"2026-03-15",time:"9:00 AM",location:"Riverside Park Garden Beds",description:"Come help tend the community garden! All skill levels welcome. Tools provided.",attendees:[1,3,5]},
+  {id:2,userId:3,title:"💙 Peer Support Circle",date:"2026-03-13",time:"6:00 PM",location:"Community Center, Room B",description:"Weekly peer support group. Safe, confidential, and welcoming. Just show up.",attendees:[3,1,2]},
+  {id:3,userId:5,title:"❤️ Free Health Screenings",date:"2026-03-09",time:"10:00 AM",location:"Community Center Main Hall",description:"Free BP, blood sugar, and BMI checks. Bring any questions for our nurse team.",attendees:[5,1,4]},
+];
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+const S={
+  card:{background:"rgba(255,255,255,0.05)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:16},
+  input:{background:"#1e293b",border:"1px solid rgba(255,255,255,0.12)",borderRadius:12,color:"white",padding:"10px 16px",width:"100%",outline:"none",fontSize:14,fontFamily:"inherit"},
+  label:{color:"#94a3b8",fontSize:11,marginBottom:4,display:"block",fontWeight:500,textTransform:"uppercase",letterSpacing:"0.05em"},
+  btn:{background:"linear-gradient(135deg,#6366f1,#8b5cf6)",color:"white",border:"none",borderRadius:12,padding:"12px 20px",fontWeight:600,fontSize:14,width:"100%",cursor:"pointer",fontFamily:"inherit"},
+};
+
+function Badge({level}){
+  const s=LBG[level];
+  return <span style={{fontSize:11,padding:"3px 10px",borderRadius:20,background:s.bg,border:`1px solid ${s.border}`,color:s.color,fontWeight:600}}>{LL[level]}</span>;
+}
+
+function Avatar({user,size=40}){
+  const t=THEMES[user?.theme||"rose"];
+  return <div style={{width:size,height:size,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:size*0.45,border:`2px solid ${t.accent}`,background:"rgba(255,255,255,0.07)",flexShrink:0}}>{user?.avatar||"👤"}</div>;
+}
+
+function Toast({msg}){
+  return <div style={{position:"fixed",top:16,left:"50%",transform:"translateX(-50%)",zIndex:999,background:"#1e293b",border:"1px solid rgba(255,255,255,0.2)",color:"white",fontSize:13,padding:"10px 20px",borderRadius:50,boxShadow:"0 4px 24px rgba(0,0,0,0.4)",whiteSpace:"nowrap",animation:"slideUp 0.3s ease"}}>{msg}</div>;
+}
+
+// ── AUTH ──────────────────────────────────────────────────────────────────────
+function Auth({onLogin}){
+  const [mode,setMode]=useState("login");
+  const [form,setForm]=useState({name:"",email:"",password:"",preferred:"",pronouns:""});
+  const F=v=>e=>setForm(f=>({...f,[v]:e.target.value}));
+  return (
+    <div style={{minHeight:"100vh",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:24,background:"linear-gradient(135deg,#0f172a 0%,#1e1b4b 50%,#0a1628 100%)",position:"relative",overflow:"hidden"}}>
+      <div style={{position:"absolute",top:60,left:40,width:260,height:260,borderRadius:"50%",background:"rgba(99,102,241,0.12)",filter:"blur(60px)"}}/>
+      <div style={{position:"absolute",bottom:60,right:40,width:200,height:200,borderRadius:"50%",background:"rgba(16,185,129,0.1)",filter:"blur(60px)"}}/>
+      <div style={{position:"relative",zIndex:1,width:"100%",maxWidth:360}}>
+        <div style={{textAlign:"center",marginBottom:32}}>
+          <div style={{fontSize:52,marginBottom:8}}>🤝</div>
+          <h1 style={{fontFamily:"'Lora',serif",color:"white",fontSize:32,fontWeight:700,letterSpacing:-1}}>Together</h1>
+          <p style={{color:"#64748b",fontSize:13,marginTop:4}}>Your community, connected</p>
+        </div>
+        <div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:20,padding:24,backdropFilter:"blur(20px)"}}>
+          <div style={{display:"flex",background:"rgba(255,255,255,0.05)",borderRadius:12,overflow:"hidden",marginBottom:20}}>
+            {["login","register"].map(m=>(
+              <button key={m} onClick={()=>setMode(m)} style={{flex:1,padding:"10px",fontSize:13,fontWeight:600,background:mode===m?"rgba(99,102,241,0.3)":"transparent",color:mode===m?"#a5b4fc":"#475569",transition:"all 0.2s",border:"none",cursor:"pointer",fontFamily:"inherit"}}>
+                {m==="login"?"Sign In":"Join Us"}
+              </button>
+            ))}
+          </div>
+          <div style={{display:"flex",flexDirection:"column",gap:10}}>
+            {mode==="register"&&<>
+              <input style={S.input} placeholder="Full Name" value={form.name} onChange={F("name")}/>
+              <input style={S.input} placeholder="Preferred Name (nickname)" value={form.preferred} onChange={F("preferred")}/>
+              <input style={S.input} placeholder="Pronouns (e.g. she/her)" value={form.pronouns} onChange={F("pronouns")}/>
+            </>}
+            <input style={S.input} placeholder="Email address" value={form.email} onChange={F("email")}/>
+            <input style={{...S.input}} type="password" placeholder="Password" value={form.password} onChange={F("password")}/>
+            <button onClick={()=>onLogin(MOCK_USERS[0])} style={{...S.btn,marginTop:6}}>
+              {mode==="login"?"Sign In →":"Create Account →"}
+            </button>
+          </div>
+          <p style={{color:"#334155",fontSize:11,textAlign:"center",marginTop:12}}>Demo: tap Sign In to enter as Maya</p>
+        </div>
+        <div style={{display:"flex",justifyContent:"center",gap:24,marginTop:20}}>
+          {MOCK_USERS.slice(0,4).map(u=>(
+            <button key={u.id} onClick={()=>onLogin(u)} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:4,background:"none",border:"none",cursor:"pointer"}}>
+              <span style={{fontSize:24}}>{u.avatar}</span>
+              <span style={{color:"#475569",fontSize:10}}>{u.preferred}</span>
+            </button>
+          ))}
+        </div>
+        <p style={{color:"#1e293b",fontSize:10,textAlign:"center",marginTop:6}}>Tap avatar to sign in as that user</p>
+      </div>
+    </div>
+  );
+}
+
+// ── MAP ───────────────────────────────────────────────────────────────────────
+function MapTab({requests,onRequestClick,available,onToggleAvail}){
+  const [filter,setFilter]=useState("all");
+  const [hovered,setHovered]=useState(null);
+  const filtered=filter==="all"?MAP_DOTS:MAP_DOTS.filter(d=>d.level===filter);
+  return (
+    <div style={{display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
+      <div style={{padding:"12px 16px 8px"}}>
+        <div onClick={onToggleAvail} style={{background:available?"rgba(34,197,94,0.1)":"rgba(255,255,255,0.03)",border:`1px solid ${available?"rgba(34,197,94,0.35)":"rgba(255,255,255,0.1)"}`,borderRadius:14,padding:"10px 14px",marginBottom:10,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+          <div>
+            <p style={{color:available?"#4ade80":"#64748b",fontSize:13,fontWeight:600}}>{available?"🟢 Available to Help":"⚫ Tap to mark yourself available"}</p>
+            <p style={{color:"#334155",fontSize:11,marginTop:1}}>{available?"You're visible to those who need help":"Set yourself as available in your area"}</p>
+          </div>
+          <div style={{width:44,height:24,borderRadius:12,background:available?"#22c55e":"#1e293b",position:"relative",transition:"background 0.3s",flexShrink:0}}>
+            <div style={{width:20,height:20,borderRadius:10,background:"white",position:"absolute",top:2,left:available?22:2,transition:"left 0.3s"}}/>
+          </div>
+        </div>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+          {[["all","All","#64748b"],["red","🚨 Emergency",LC.red],["yellow","⚠️ Important",LC.yellow],["green","💚 Social",LC.green]].map(([f,l,c])=>(
+            <button key={f} onClick={()=>setFilter(f)} style={{fontSize:11,padding:"5px 12px",borderRadius:20,border:`1px solid ${filter===f?c:"#1e293b"}`,background:filter===f?c+"22":"transparent",color:filter===f?c:"#475569",fontWeight:filter===f?600:400,transition:"all 0.2s",cursor:"pointer",fontFamily:"inherit"}}>{l}</button>
+          ))}
+        </div>
+      </div>
+      {/* Map */}
+      <div style={{margin:"0 16px",borderRadius:16,overflow:"hidden",border:"1px solid rgba(255,255,255,0.08)",position:"relative",height:220,background:"#0d1929",flexShrink:0}}>
+        <svg style={{position:"absolute",inset:0,width:"100%",height:"100%",opacity:0.08}}>
+          <defs><pattern id="g" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0L0 0 0 40" fill="none" stroke="#94a3b8" strokeWidth="0.5"/></pattern></defs>
+          <rect width="100%" height="100%" fill="url(#g)"/>
+        </svg>
+        <svg style={{position:"absolute",inset:0,width:"100%",height:"100%",opacity:0.15}}>
+          <line x1="0" y1="50%" x2="100%" y2="50%" stroke="#334155" strokeWidth="2"/>
+          <line x1="50%" y1="0" x2="50%" y2="100%" stroke="#334155" strokeWidth="2"/>
+          <line x1="0" y1="28%" x2="100%" y2="72%" stroke="#1e293b" strokeWidth="1"/>
+          <line x1="20%" y1="0" x2="80%" y2="100%" stroke="#1e293b" strokeWidth="1"/>
+          <ellipse cx="50%" cy="50%" rx="25%" ry="20%" fill="none" stroke="#1e293b" strokeWidth="1"/>
+        </svg>
+        {filtered.map((dot,i)=>(
+          <div key={i} style={{position:"absolute",left:dot.x+"%",top:dot.y+"%",transform:"translate(-50%,-50%)",cursor:"pointer",zIndex:2}}
+            onMouseEnter={()=>setHovered(i)} onMouseLeave={()=>setHovered(null)}
+            onClick={()=>{const r=requests.find(r=>r.id===dot.reqId);if(r)onRequestClick(r);}}>
+            <div style={{width:14,height:14,borderRadius:"50%",background:LC[dot.level],border:"2px solid rgba(255,255,255,0.5)",boxShadow:`0 0 14px ${LC[dot.level]}`,animation:"pulse 2s infinite"}}/>
+            {hovered===i&&<div style={{position:"absolute",bottom:18,left:"50%",transform:"translateX(-50%)",background:"#1e293b",border:"1px solid rgba(255,255,255,0.15)",borderRadius:10,padding:"6px 10px",whiteSpace:"nowrap",zIndex:10}}>
+              <p style={{color:"white",fontSize:11,fontWeight:600}}>{dot.area}</p>
+              <p style={{color:"#94a3b8",fontSize:10}}>{LL[dot.level]}</p>
+            </div>}
+          </div>
+        ))}
+        <div style={{position:"absolute",left:"48%",top:"50%",transform:"translate(-50%,-50%)",zIndex:3}}>
+          <div style={{width:10,height:10,borderRadius:"50%",background:"#6366f1",border:"2px solid white",boxShadow:"0 0 10px #6366f1"}}/>
+          <p style={{color:"#a5b4fc",fontSize:9,textAlign:"center",marginTop:1}}>You</p>
+        </div>
+        <div style={{position:"absolute",bottom:8,right:8,background:"rgba(10,15,30,0.85)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:10,padding:"6px 10px"}}>
+          {Object.entries(LC).map(([k,v])=>(
+            <div key={k} style={{display:"flex",alignItems:"center",gap:5,marginBottom:k==="green"?0:3}}>
+              <div style={{width:8,height:8,borderRadius:"50%",background:v}}/>
+              <span style={{color:"#64748b",fontSize:10}}>{k==="red"?"Emergency":k==="yellow"?"Important":"Social"}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      {/* Requests list */}
+      <div style={{flex:1,overflowY:"auto",padding:"12px 16px"}}>
+        <p style={{color:"#475569",fontSize:12,fontWeight:600,marginBottom:8,textTransform:"uppercase",letterSpacing:"0.05em"}}>Active Nearby</p>
+        <div style={{display:"flex",flexDirection:"column",gap:8}}>
+          {requests.map(req=>{
+            const u=MOCK_USERS.find(u=>u.id===req.userId);
+            return (
+              <div key={req.id} onClick={()=>onRequestClick(req)} style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",borderRadius:14,padding:12,cursor:"pointer",transition:"all 0.2s"}}
+                onMouseEnter={e=>e.currentTarget.style.borderColor="rgba(255,255,255,0.15)"}
+                onMouseLeave={e=>e.currentTarget.style.borderColor="rgba(255,255,255,0.08)"}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6}}>
+                  <div style={{display:"flex",alignItems:"center",gap:8}}>
+                    <span style={{fontSize:18}}>{u?.avatar}</span>
+                    <span style={{color:"white",fontSize:13,fontWeight:600}}>{req.area}</span>
+                  </div>
+                  <Badge level={req.level}/>
+                </div>
+                <p style={{color:"#94a3b8",fontSize:12}}>{req.description}</p>
+                <p style={{color:"#334155",fontSize:11,marginTop:4}}>{req.category} · {req.time}</p>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── REQUEST MODAL ─────────────────────────────────────────────────────────────
+function RequestModal({request,onClose,onAccept}){
+  const [accepted,setAccepted]=useState(request.accepted);
+  const u=MOCK_USERS.find(u=>u.id===request.userId);
+  return (
+    <div onClick={e=>e.target===e.currentTarget&&onClose()} style={{position:"fixed",inset:0,zIndex:50,display:"flex",alignItems:"flex-end",justifyContent:"center",padding:16,background:"rgba(0,0,0,0.7)",backdropFilter:"blur(6px)"}}>
+      <div style={{width:"100%",maxWidth:420,background:"#0d1929",border:"1px solid rgba(255,255,255,0.12)",borderRadius:20,overflow:"hidden",animation:"slideUp 0.3s ease"}}>
+        <div style={{padding:20}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
+            <div style={{display:"flex",alignItems:"center",gap:12}}>
+              <span style={{fontSize:28}}>{u?.avatar}</span>
+              <div>
+                <p style={{color:"white",fontWeight:700,fontSize:15}}>{u?.preferred}</p>
+                <p style={{color:"#64748b",fontSize:12}}>{u?.pronouns}</p>
+              </div>
+            </div>
+            <button onClick={onClose} style={{color:"#64748b",fontSize:22,lineHeight:1,background:"none",border:"none",cursor:"pointer"}}>×</button>
+          </div>
+          <Badge level={request.level}/>
+          <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:12}}>
+            {[["📍 General Area",request.area],["🏷️ Type of Help",request.category],["📝 Summary",request.description]].map(([l,v])=>(
+              <div key={l} style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",borderRadius:12,padding:12}}>
+                <p style={{color:"#64748b",fontSize:11,marginBottom:3,fontWeight:500}}>{l}</p>
+                <p style={{color:"white",fontSize:13}}>{v}</p>
+              </div>
+            ))}
+            {accepted&&<>
+              <div style={{background:"rgba(34,197,94,0.08)",border:"1px solid rgba(34,197,94,0.3)",borderRadius:12,padding:12}}>
+                <p style={{color:"#4ade80",fontSize:11,marginBottom:3,fontWeight:500}}>📍 Specific Location</p>
+                <p style={{color:"white",fontSize:13}}>{request.specificLocation}</p>
+              </div>
+              <div style={{background:"rgba(34,197,94,0.08)",border:"1px solid rgba(34,197,94,0.3)",borderRadius:12,padding:12}}>
+                <p style={{color:"#4ade80",fontSize:11,marginBottom:3,fontWeight:500}}>💬 Full Details</p>
+                <p style={{color:"white",fontSize:13}}>{request.fullReason}</p>
+              </div>
+            </>}
+          </div>
+          {!accepted
+            ?<button onClick={()=>{setAccepted(true);onAccept(request.id);}} style={{...S.btn,marginTop:14,background:"linear-gradient(135deg,#22c55e,#16a34a)"}}>✅ I Can Help — Accept Request</button>
+            :<div style={{marginTop:14,textAlign:"center"}}>
+              <p style={{color:"#4ade80",fontWeight:700,fontSize:15}}>You're on your way! 💚</p>
+              <p style={{color:"#64748b",fontSize:12,marginTop:4}}>{u?.preferred} has been notified. Thank you!</p>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── REQUEST FORM ──────────────────────────────────────────────────────────────
+function RequestForm({currentUser,onSubmit,onClose}){
+  const [step,setStep]=useState(1);
+  const [form,setForm]=useState({area:"",category:"",other:"",level:"",description:"",specificLocation:""});
+  const F=v=>e=>setForm(f=>({...f,[v]:e.target.value}));
+  const v1=form.area&&form.category&&form.level;
+  const v2=form.description.trim().length>5;
+  return (
+    <div onClick={e=>e.target===e.currentTarget&&onClose()} style={{position:"fixed",inset:0,zIndex:50,display:"flex",alignItems:"flex-end",justifyContent:"center",padding:16,background:"rgba(0,0,0,0.75)",backdropFilter:"blur(6px)"}}>
+      <div style={{width:"100%",maxWidth:420,background:"#0d1929",border:"1px solid rgba(255,255,255,0.12)",borderRadius:20,overflow:"hidden",animation:"slideUp 0.3s ease"}}>
+        <div style={{padding:20}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
+            <h3 style={{fontFamily:"'Lora',serif",color:"white",fontSize:18,fontWeight:700}}>Request Help</h3>
+            <button onClick={onClose} style={{color:"#64748b",fontSize:22,lineHeight:1,background:"none",border:"none",cursor:"pointer"}}>×</button>
+          </div>
+          <div style={{display:"flex",gap:4,marginBottom:16}}>
+            {[1,2,3].map(s=><div key={s} style={{height:3,flex:1,borderRadius:4,background:step>=s?"#6366f1":"#1e293b",transition:"background 0.3s"}}/>)}
+          </div>
+          {step===1&&<div style={{display:"flex",flexDirection:"column",gap:12}}>
+            <div><label style={S.label}>General Area</label>
+              <select value={form.area} onChange={F("area")} style={{...S.input}}>
+                <option value="">Select your area…</option>
+                {HELP_AREAS.map(a=><option key={a}>{a}</option>)}
+              </select>
+            </div>
+            <div><label style={S.label}>What do you need?</label>
+              <select value={form.category} onChange={F("category")} style={{...S.input}}>
+                <option value="">Choose a category…</option>
+                {HELP_CATEGORIES.map(c=><option key={c}>{c}</option>)}
+              </select>
+              {form.category==="Other"&&<input style={{...S.input,marginTop:8}} placeholder="Describe what you need…" value={form.other} onChange={F("other")}/>}
+            </div>
+            <div><label style={S.label}>Urgency Level</label>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8}}>
+                {[["red","🚨","Emergency"],["yellow","⚠️","Important"],["green","💚","Social"]].map(([v,ic,l])=>(
+                  <button key={v} onClick={()=>setForm(f=>({...f,level:v}))} style={{padding:"10px 4px",borderRadius:12,border:`1.5px solid ${form.level===v?LC[v]:"#1e293b"}`,background:form.level===v?LC[v]+"22":"transparent",color:form.level===v?LC[v]:"#475569",fontSize:12,fontWeight:600,cursor:"pointer",textAlign:"center",fontFamily:"inherit",transition:"all 0.2s"}}>
+                    <div style={{fontSize:18,marginBottom:2}}>{ic}</div>{l}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button disabled={!v1} onClick={()=>setStep(2)} style={{...S.btn,opacity:v1?1:0.4,cursor:v1?"pointer":"default"}}>Next →</button>
+          </div>}
+          {step===2&&<div style={{display:"flex",flexDirection:"column",gap:12}}>
+            <div><label style={S.label}>Describe your situation</label>
+              <textarea value={form.description} onChange={F("description")} rows={4} placeholder="Give as much detail as you're comfortable sharing. This will be shown after someone accepts." style={{...S.input,resize:"none"}}/>
+            </div>
+            <div><label style={S.label}>Your specific location (only shared after accepted)</label>
+              <input value={form.specificLocation} onChange={F("specificLocation")} placeholder="Street address, apt number, landmark…" style={S.input}/>
+            </div>
+            <div style={{background:"rgba(99,102,241,0.08)",border:"1px solid rgba(99,102,241,0.2)",borderRadius:12,padding:10}}>
+              <p style={{color:"#a5b4fc",fontSize:12}}>🔒 Your exact location is private until a volunteer accepts.</p>
+            </div>
+            <div style={{display:"flex",gap:8}}>
+              <button onClick={()=>setStep(1)} style={{flex:1,padding:"12px",borderRadius:12,border:"1px solid rgba(255,255,255,0.1)",color:"#94a3b8",background:"transparent",cursor:"pointer",fontFamily:"inherit",fontSize:14}}>← Back</button>
+              <button disabled={!v2} onClick={()=>setStep(3)} style={{...S.btn,flex:2,opacity:v2?1:0.4,cursor:v2?"pointer":"default"}}>Next →</button>
+            </div>
+          </div>}
+          {step===3&&<div style={{display:"flex",flexDirection:"column",gap:14}}>
+            <div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",borderRadius:14,padding:14}}>
+              <p style={{color:"#64748b",fontSize:11,marginBottom:8,textTransform:"uppercase",letterSpacing:"0.05em",fontWeight:600}}>Review Your Request</p>
+              {[[form.area,"📍 Area"],[form.category==="Other"?form.other:form.category,"🏷️ Category"],[LL[form.level],"🚨 Urgency"],[form.description,"📝 Details"]].map(([v,l])=>(
+                <div key={l} style={{marginBottom:8}}>
+                  <span style={{color:"#64748b",fontSize:11}}>{l}: </span>
+                  <span style={{color:"white",fontSize:12}}>{v}</span>
+                </div>
+              ))}
+            </div>
+            <div style={{display:"flex",gap:8}}>
+              <button onClick={()=>setStep(2)} style={{flex:1,padding:"12px",borderRadius:12,border:"1px solid rgba(255,255,255,0.1)",color:"#94a3b8",background:"transparent",cursor:"pointer",fontFamily:"inherit",fontSize:14}}>← Back</button>
+              <button onClick={()=>{onSubmit(form);onClose();}} style={{...S.btn,flex:2,background:"linear-gradient(135deg,#22c55e,#16a34a)"}}>🆘 Send Request</button>
+            </div>
+          </div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── PROFILE ───────────────────────────────────────────────────────────────────
+function ProfileView({user,isOwn,currentUser,onEdit,onAddFriend,onMessage}){
+  const t=THEMES[user.theme]||THEMES.rose;
+  const isFriend=currentUser.friends?.includes(user.id);
+  return (
+    <div style={{height:"100%",overflowY:"auto"}}>
+      <div style={{background:`linear-gradient(135deg, ${t.bg}, #0a0f1e)`,padding:"20px 16px 60px",position:"relative"}}>
+        <div style={{display:"flex",justifyContent:"flex-end",gap:8}}>
+          {isOwn&&<button onClick={onEdit} style={{fontSize:12,padding:"6px 14px",borderRadius:20,border:"1px solid rgba(255,255,255,0.2)",color:"rgba(255,255,255,0.7)",background:"transparent",cursor:"pointer",fontFamily:"inherit"}}>Edit Profile</button>}
+          {!isOwn&&<>
+            <button onClick={()=>onAddFriend(user.id)} style={{fontSize:12,padding:"6px 14px",borderRadius:20,border:`1px solid ${isFriend?"#22c55e":t.accent}`,color:isFriend?"#22c55e":t.accent,background:"transparent",cursor:"pointer",fontFamily:"inherit"}}>{isFriend?"✓ Friends":"+ Friend"}</button>
+            <button onClick={()=>onMessage(user)} style={{fontSize:12,padding:"6px 14px",borderRadius:20,border:"1px solid rgba(99,102,241,0.5)",color:"#a5b4fc",background:"rgba(99,102,241,0.1)",cursor:"pointer",fontFamily:"inherit"}}>💬 Message</button>
+          </>}
+        </div>
+      </div>
+      <div style={{padding:"0 16px",marginTop:-40,position:"relative"}}>
+        <div style={{width:72,height:72,borderRadius:"50%",border:"3px solid #0a0f1e",display:"flex",alignItems:"center",justifyContent:"center",fontSize:32,background:t.bg,marginBottom:8}}>{user.avatar}</div>
+        <h2 style={{fontFamily:"'Lora',serif",color:"white",fontSize:20,fontWeight:700}}>{user.name}</h2>
+        {user.preferred!==user.name.split(" ")[0]&&<p style={{color:"#64748b",fontSize:12,marginTop:1}}>Goes by <strong style={{color:"#94a3b8"}}>{user.preferred}</strong></p>}
+        <p style={{color:"#475569",fontSize:12}}>{user.pronouns}</p>
+        {user.online&&<span style={{fontSize:11,padding:"2px 8px",borderRadius:20,background:"rgba(34,197,94,0.1)",border:"1px solid rgba(34,197,94,0.3)",color:"#4ade80",display:"inline-block",marginTop:4}}>● Online</span>}
+        <div style={{display:"flex",flexWrap:"wrap",gap:6,marginTop:10}}>
+          {user.hobbies?.map(h=><span key={h} style={{fontSize:11,padding:"3px 10px",borderRadius:20,background:"rgba(255,255,255,0.05)",border:"1px solid rgba(255,255,255,0.08)",color:"#94a3b8"}}>{h}</span>)}
+        </div>
+        <div style={{display:"flex",flexDirection:"column",gap:10,marginTop:14}}>
+          {[["👤 About",user.bio],["🤝 How I Help",user.helpBio],["🌱 In the Community",user.communityBio]].map(([l,t])=>t&&(
+            <div key={l} style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",borderRadius:14,padding:12}}>
+              <p style={{color:"#64748b",fontSize:11,marginBottom:4,fontWeight:600}}>{l}</p>
+              <p style={{color:"#e2e8f0",fontSize:13,lineHeight:1.6}}>{t}</p>
+            </div>
+          ))}
+          {user.offers?.length>0&&<div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",borderRadius:14,padding:12}}>
+            <p style={{color:"#64748b",fontSize:11,marginBottom:8,fontWeight:600}}>💪 I Can Offer</p>
+            <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
+              {user.offers.map(o=><span key={o} style={{fontSize:12,padding:"4px 10px",borderRadius:20,background:"rgba(99,102,241,0.15)",border:"1px solid rgba(99,102,241,0.3)",color:"#a5b4fc"}}>{o}</span>)}
+            </div>
+          </div>}
+          {isOwn&&user.emergencyContact&&<div style={{background:"rgba(239,68,68,0.06)",border:"1px solid rgba(239,68,68,0.2)",borderRadius:14,padding:12}}>
+            <p style={{color:"#f87171",fontSize:11,marginBottom:4,fontWeight:600}}>🆘 Emergency Contact</p>
+            <p style={{color:"#e2e8f0",fontSize:13}}>{user.emergencyContact.name} ({user.emergencyContact.relation})</p>
+            <p style={{color:"#94a3b8",fontSize:12}}>{user.emergencyContact.phone}</p>
+          </div>}
+        </div>
+        <p style={{color:"#1e293b",fontSize:11,textAlign:"center",marginTop:20,paddingBottom:16}}>Member of the Together community 🤝</p>
+      </div>
+    </div>
+  );
+}
+
+// ── EDIT PROFILE ──────────────────────────────────────────────────────────────
+function EditProfile({user,onSave,onBack}){
+  const [form,setForm]=useState({...user,hobbies:[...(user.hobbies||[])],offers:[...(user.offers||[])]});
+  const [newHobby,setNewHobby]=useState("");
+  const [newOffer,setNewOffer]=useState("");
+  const F=v=>e=>setForm(f=>({...f,[v]:e.target.value}));
+  const addChip=(field,val,setter)=>{if(val.trim()){setForm(f=>({...f,[field]:[...(f[field]||[]),val.trim()]}));setter("");}};
+  const removeChip=(field,item)=>setForm(f=>({...f,[field]:f[field].filter(x=>x!==item)}));
+  return (
+    <div style={{height:"100%",overflowY:"auto",padding:16}}>
+      <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:16}}>
+        <button onClick={onBack} style={{color:"#64748b",background:"none",border:"none",cursor:"pointer",fontSize:20}}>←</button>
+        <h2 style={{fontFamily:"'Lora',serif",color:"white",fontSize:18,fontWeight:700}}>Edit Profile</h2>
+      </div>
+      <div style={{display:"flex",flexDirection:"column",gap:12}}>
+        <div><label style={S.label}>Avatar</label>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            {["🌸","🌍","🦋","🔧","🌺","🌊","🦁","🌙","⭐","🎨","🍀","🦊"].map(a=>(
+              <button key={a} onClick={()=>setForm(f=>({...f,avatar:a}))} style={{width:36,height:36,borderRadius:"50%",border:`2px solid ${form.avatar===a?"#6366f1":"transparent"}`,background:form.avatar===a?"rgba(99,102,241,0.2)":"rgba(255,255,255,0.05)",fontSize:18,cursor:"pointer",transition:"all 0.2s"}}>{a}</button>
+            ))}
+          </div>
+        </div>
+        {[["Full Name","name"],["Preferred Name","preferred"],["Pronouns","pronouns"]].map(([l,k])=>(
+          <div key={k}><label style={S.label}>{l}</label><input value={form[k]||""} onChange={F(k)} style={S.input}/></div>
+        ))}
+        {[["About You","bio"],["How You Help Others","helpBio"],["Your Community Role","communityBio"]].map(([l,k])=>(
+          <div key={k}><label style={S.label}>{l}</label><textarea value={form[k]||""} onChange={F(k)} rows={3} style={{...S.input,resize:"none"}}/></div>
+        ))}
+        <div><label style={S.label}>Profile Theme</label>
+          <div style={{display:"flex",gap:8}}>
+            {Object.entries(THEMES).map(([k,t])=>(
+              <button key={k} onClick={()=>setForm(f=>({...f,theme:k}))} style={{width:28,height:28,borderRadius:"50%",background:t.accent,border:`2.5px solid ${form.theme===k?"white":"transparent"}`,cursor:"pointer",transition:"all 0.2s"}}/>
+            ))}
+          </div>
+        </div>
+        <div><label style={S.label}>Hobbies</label>
+          <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:8}}>
+            {form.hobbies?.map(h=><span key={h} onClick={()=>removeChip("hobbies",h)} style={{fontSize:12,padding:"3px 10px",borderRadius:20,background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.12)",color:"#94a3b8",cursor:"pointer"}}>{h} ×</span>)}
+          </div>
+          <div style={{display:"flex",gap:6}}><input value={newHobby} onChange={e=>setNewHobby(e.target.value)} placeholder="Add hobby…" style={{...S.input,flex:1}} onKeyDown={e=>e.key==="Enter"&&addChip("hobbies",newHobby,setNewHobby)}/><button onClick={()=>addChip("hobbies",newHobby,setNewHobby)} style={{background:"#6366f1",color:"white",border:"none",borderRadius:10,padding:"0 14px",cursor:"pointer",fontSize:18}}>+</button></div>
+        </div>
+        <div><label style={S.label}>What I Can Offer</label>
+          <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:8}}>
+            {form.offers?.map(o=><span key={o} onClick={()=>removeChip("offers",o)} style={{fontSize:12,padding:"3px 10px",borderRadius:20,background:"rgba(99,102,241,0.12)",border:"1px solid rgba(99,102,241,0.25)",color:"#a5b4fc",cursor:"pointer"}}>{o} ×</span>)}
+          </div>
+          <div style={{display:"flex",gap:6}}><input value={newOffer} onChange={e=>setNewOffer(e.target.value)} placeholder="Add offer…" style={{...S.input,flex:1}} onKeyDown={e=>e.key==="Enter"&&addChip("offers",newOffer,setNewOffer)}/><button onClick={()=>addChip("offers",newOffer,setNewOffer)} style={{background:"#6366f1",color:"white",border:"none",borderRadius:10,padding:"0 14px",cursor:"pointer",fontSize:18}}>+</button></div>
+        </div>
+        <div style={{background:"rgba(239,68,68,0.06)",border:"1px solid rgba(239,68,68,0.15)",borderRadius:14,padding:14}}>
+          <label style={{...S.label,color:"#f87171"}}>🆘 Emergency Contact</label>
+          {[["Name","name"],["Phone","phone"],["Relationship","relation"]].map(([l,k])=>(
+            <div key={k} style={{marginBottom:8}}><label style={{...S.label,fontSize:10}}>{l}</label>
+              <input value={form.emergencyContact?.[k]||""} onChange={e=>setForm(f=>({...f,emergencyContact:{...(f.emergencyContact||{}),[k]:e.target.value}}))} style={S.input}/>
+            </div>
+          ))}
+        </div>
+        <button onClick={()=>onSave(form)} style={{...S.btn,marginTop:4}}>Save Profile ✓</button>
+        <div style={{height:20}}/>
+      </div>
+    </div>
+  );
+}
+
+// ── COMMUNITY ─────────────────────────────────────────────────────────────────
+function CommunityTab({users,currentUser,onProfile,onMessage,onAddFriend}){
+  const [search,setSearch]=useState("");
+  const [filter,setFilter]=useState("all");
+  const others=users.filter(u=>u.id!==currentUser.id&&u.name.toLowerCase().includes(search.toLowerCase())&&(filter==="all"||(filter==="online"&&u.online)||(filter==="friends"&&currentUser.friends?.includes(u.id))));
+  return (
+    <div style={{height:"100%",display:"flex",flexDirection:"column"}}>
+      <div style={{padding:"12px 16px 8px"}}>
+        <h2 style={{fontFamily:"'Lora',serif",color:"white",fontSize:20,fontWeight:700}}>Community</h2>
+        <p style={{color:"#475569",fontSize:12,marginBottom:10}}>Connect with neighbors</p>
+        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍 Search members…" style={{...S.input,marginBottom:8}}/>
+        <div style={{display:"flex",gap:6}}>
+          {[["all","Everyone"],["online","Online"],["friends","Friends"]].map(([f,l])=>(
+            <button key={f} onClick={()=>setFilter(f)} style={{fontSize:11,padding:"5px 12px",borderRadius:20,border:`1px solid ${filter===f?"#6366f1":"#1e293b"}`,background:filter===f?"rgba(99,102,241,0.2)":"transparent",color:filter===f?"#a5b4fc":"#475569",cursor:"pointer",fontFamily:"inherit",fontWeight:filter===f?600:400}}>{l}</button>
+          ))}
+        </div>
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"8px 16px"}}>
+        <div style={{display:"flex",flexDirection:"column",gap:8}}>
+          {others.map(u=>{
+            const isFriend=currentUser.friends?.includes(u.id);
+            return (
+              <div key={u.id} style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",borderRadius:14,padding:12,display:"flex",alignItems:"center",gap:10}}>
+                <div onClick={()=>onProfile(u)} style={{position:"relative",cursor:"pointer"}}>
+                  <span style={{fontSize:28}}>{u.avatar}</span>
+                  {u.online&&<div style={{position:"absolute",bottom:-1,right:-1,width:10,height:10,borderRadius:"50%",background:"#22c55e",border:"1.5px solid #0a0f1e"}}/>}
+                </div>
+                <div style={{flex:1,minWidth:0}} onClick={()=>onProfile(u)}>
+                  <p style={{color:"white",fontSize:13,fontWeight:600,cursor:"pointer"}}>{u.preferred||u.name.split(" ")[0]} <span style={{color:"#475569",fontSize:11,fontWeight:400}}>· {u.pronouns}</span></p>
+                  <p style={{color:"#64748b",fontSize:11,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{u.offers?.slice(0,2).join(" · ")||"Community member"}</p>
+                </div>
+                <div style={{display:"flex",gap:6"}}>
+                  <button onClick={()=>onAddFriend(u.id)} style={{fontSize:11,padding:"5px 8px",borderRadius:10,border:`1px solid ${isFriend?"rgba(34,197,94,0.4)":"rgba(255,255,255,0.1)"}`,color:isFriend?"#4ade80":"#64748b",background:"transparent",cursor:"pointer",fontFamily:"inherit"}}>{isFriend?"✓":"+"}</button>
+                  <button onClick={()=>onMessage(u)} style={{fontSize:11,padding:"5px 10px",borderRadius:10,border:"1px solid rgba(99,102,241,0.3)",color:"#a5b4fc",background:"rgba(99,102,241,0.1)",cursor:"pointer",fontFamily:"inherit"}}>Chat</button>
+                </div>
+              </div>
+            );
+          })}
+          {others.length===0&&<div style={{textAlign:"center",padding:"40px 20px"}}>
+            <p style={{fontSize:28,marginBottom:8}}>🔍</p>
+            <p style={{color:"#475569",fontSize:13}}>No members found</p>
+          </div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── CHAT ──────────────────────────────────────────────────────────────────────
+function ChatTab({currentUser,users,dmUser,onCloseDM,forums,setForums,dms,setDms}){
+  const [activeTab,setActiveTab]=useState(dmUser?"dm":"public");
+  const [activeForum,setActiveForum]=useState("public");
+  const [msg,setMsg]=useState("");
+  const [showNewForum,setShowNewForum]=useState(false);
+  const [newForumName,setNewForumName]=useState("");
+  const bottomRef=useRef(null);
+  useEffect(()=>{bottomRef.current?.scrollIntoView({behavior:"smooth"});},[activeTab,activeForum,dms,forums]);
+  useEffect(()=>{if(dmUser)setActiveTab("dm");},[dmUser]);
+
+  const send=()=>{
+    if(!msg.trim())return;
+    if(activeTab==="public"){
+      const fid=activeForum;
+      setForums(fs=>fs.map(f=>f.id===fid?{...f,messages:[...f.messages,{id:Date.now(),userId:currentUser.id,text:msg,time:"now"}]}:f));
+    } else if(dmUser){
+      const key=[currentUser.id,dmUser.id].sort().join("-");
+      setDms(d=>({...d,[key]:[...(d[key]||[]),{from:currentUser.id,text:msg,time:"now"}]}));
+    }
+    setMsg("");
+  };
+
+  const dmKey=dmUser?[currentUser.id,dmUser.id].sort().join("-"):null;
+  const dmMsgs=dmKey?(dms[dmKey]||[]):[];
+  const currentForum=forums.find(f=>f.id===activeForum);
+  const msgs=activeTab==="public"?currentForum?.messages||[]:dmMsgs;
+
+  const createForum=()=>{
+    if(!newForumName.trim())return;
+    const id="forum-"+Date.now();
+    setForums(fs=>[...fs,{id,name:(newForumName.startsWith("🏘️")||newForumName.startsWith("🌍")?"":"💬 ")+newForumName,public:true,messages:[{id:1,userId:currentUser.id,text:"Welcome to this group! 👋",time:"now"}]}]);
+    setActiveForum(id);setActiveTab("public");setShowNewForum(false);setNewForumName("");
+  };
+
+  return (
+    <div style={{height:"100%",display:"flex",flexDirection:"column"}}>
+      <div style={{padding:"12px 16px 8px",borderBottom:"1px solid rgba(255,255,255,0.06)"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
+          <h2 style={{fontFamily:"'Lora',serif",color:"white",fontSize:18,fontWeight:700}}>Chat</h2>
+          <button onClick={()=>setShowNewForum(true)} style={{fontSize:11,padding:"5px 10px",borderRadius:10,border:"1px solid rgba(99,102,241,0.3)",color:"#a5b4fc",background:"rgba(99,102,241,0.1)",cursor:"pointer",fontFamily:"inherit"}}>+ New Group</button>
+        </div>
+        <div style={{display:"flex",gap:6,overflowX:"auto",paddingBottom:4}}>
+          {forums.map(f=>(
+            <button key={f.id} onClick={()=>{setActiveTab("public");setActiveForum(f.id);}} style={{fontSize:11,padding:"5px 10px",borderRadius:20,border:`1px solid ${activeTab==="public"&&activeForum===f.id?"#6366f1":"#1e293b"}`,background:activeTab==="public"&&activeForum===f.id?"rgba(99,102,241,0.2)":"transparent",color:activeTab==="public"&&activeForum===f.id?"#a5b4fc":"#475569",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap",flexShrink:0}}>{f.name}</button>
+          ))}
+          {dmUser&&<button onClick={()=>setActiveTab("dm")} style={{fontSize:11,padding:"5px 10px",borderRadius:20,border:`1px solid ${activeTab==="dm"?"#6366f1":"#1e293b"}`,background:activeTab==="dm"?"rgba(99,102,241,0.2)":"transparent",color:activeTab==="dm"?"#a5b4fc":"#475569",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap",flexShrink:0,display:"flex",alignItems:"center",gap:4}}>
+            {dmUser.avatar} {dmUser.preferred} <span onClick={e=>{e.stopPropagation();onCloseDM();}} style={{color:"#475569",marginLeft:2}}>×</span>
+          </button>}
+        </div>
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"10px 16px",display:"flex",flexDirection:"column",gap:8}}>
+        {msgs.map((m,i)=>{
+          const sender=users.find(u=>u.id===(m.userId||m.from));
+          const isMe=(m.userId||m.from)===currentUser.id;
+          return (
+            <div key={i} style={{display:"flex",flexDirection:isMe?"row-reverse":"row",gap:8,alignItems:"flex-end"}}>
+              {!isMe&&<span style={{fontSize:18,flexShrink:0}}>{sender?.avatar}</span>}
+              <div style={{display:"flex",flexDirection:"column",alignItems:isMe?"flex-end":"flex-start",maxWidth:"72%"}}>
+                {!isMe&&<p style={{color:"#475569",fontSize:10,marginBottom:3}}>{sender?.preferred}</p>}
+                <div style={{padding:"9px 14px",borderRadius:isMe?"16px 16px 4px 16px":"16px 16px 16px 4px",background:isMe?"linear-gradient(135deg,#6366f1,#8b5cf6)":"rgba(255,255,255,0.08)",color:"white",fontSize:13,lineHeight:1.5}}>{m.text}</div>
+                <p style={{color:"#334155",fontSize:10,marginTop:3}}>{m.time}</p>
+              </div>
+            </div>
+          );
+        })}
+        {msgs.length===0&&<div style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center"}}>
+          <p style={{color:"#334155",fontSize:13}}>No messages yet. Say hello! 👋</p>
+        </div>}
+        <div ref={bottomRef}/>
+      </div>
+      <div style={{padding:"8px 16px 12px",borderTop:"1px solid rgba(255,255,255,0.06)"}}>
+        <div style={{display:"flex",gap:8}}>
+          <input value={msg} onChange={e=>setMsg(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()}
+            placeholder={activeTab==="dm"?`Message ${dmUser?.preferred}…`:"Message the community…"}
+            style={{...S.input,flex:1}}/>
+          <button onClick={send} style={{width:40,height:40,borderRadius:12,background:"linear-gradient(135deg,#6366f1,#8b5cf6)",border:"none",color:"white",fontSize:16,cursor:"pointer",flexShrink:0}}>➤</button>
+        </div>
+      </div>
+      {showNewForum&&<div onClick={e=>e.target===e.currentTarget&&setShowNewForum(false)} style={{position:"fixed",inset:0,zIndex:50,background:"rgba(0,0,0,0.7)",display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
+        <div style={{background:"#0d1929",border:"1px solid rgba(255,255,255,0.12)",borderRadius:20,padding:20,width:"100%",maxWidth:360}}>
+          <h3 style={{fontFamily:"'Lora',serif",color:"white",marginBottom:12}}>Create Group Chat</h3>
+          <input value={newForumName} onChange={e=>setNewForumName(e.target.value)} placeholder="Group name…" style={{...S.input,marginBottom:10}} onKeyDown={e=>e.key==="Enter"&&createForum()}/>
+          <div style={{display:"flex",gap:8}}>
+            <button onClick={()=>setShowNewForum(false)} style={{flex:1,padding:"10px",borderRadius:12,border:"1px solid rgba(255,255,255,0.1)",color:"#94a3b8",background:"transparent",cursor:"pointer",fontFamily:"inherit"}}>Cancel</button>
+            <button onClick={createForum} style={{...S.btn,flex:1}}>Create</button>
+          </div>
+        </div>
+      </div>}
+    </div>
+  );
+}
+
+// ── EVENTS ────────────────────────────────────────────────────────────────────
+function EventsTab({events,setEvents,currentUser,users}){
+  const [showCreate,setShowCreate]=useState(false);
+  const [form,setForm]=useState({title:"",date:"",time:"",location:"",description:""});
+  const F=v=>e=>setForm(f=>({...f,[v]:e.target.value}));
+  const create=()=>{
+    if(!form.title||!form.date)return;
+    setEvents(ev=>[...ev,{id:Date.now(),userId:currentUser.id,attendees:[currentUser.id],...form}]);
+    setForm({title:"",date:"",time:"",location:"",description:""});
+    setShowCreate(false);
+  };
+  const rsvp=(id)=>setEvents(ev=>ev.map(e=>e.id===id?{...e,attendees:e.attendees.includes(currentUser.id)?e.attendees.filter(a=>a!==currentUser.id):[...e.attendees,currentUser.id]}:e));
+  return (
+    <div style={{height:"100%",display:"flex",flexDirection:"column"}}>
+      <div style={{padding:"12px 16px 8px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <div>
+          <h2 style={{fontFamily:"'Lora',serif",color:"white",fontSize:20,fontWeight:700}}>Events</h2>
+          <p style={{color:"#475569",fontSize:12}}>Community gatherings & meetups</p>
+        </div>
+        <button onClick={()=>setShowCreate(true)} style={{fontSize:12,padding:"7px 14px",borderRadius:12,background:"linear-gradient(135deg,#6366f1,#8b5cf6)",color:"white",border:"none",cursor:"pointer",fontFamily:"inherit",fontWeight:600}}>+ Create</button>
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"4px 16px"}}>
+        <div style={{display:"flex",flexDirection:"column",gap:10}}>
+          {events.map(ev=>{
+            const host=users.find(u=>u.id===ev.userId);
+            const going=ev.attendees.includes(currentUser.id);
+            return (
+              <div key={ev.id} style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",borderRadius:16,padding:14}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
+                  <p style={{color:"white",fontSize:14,fontWeight:700,lineHeight:1.3,flex:1,marginRight:8}}>{ev.title}</p>
+                  <button onClick={()=>rsvp(ev.id)} style={{fontSize:11,padding:"5px 10px",borderRadius:10,border:`1px solid ${going?"rgba(34,197,94,0.4)":"rgba(99,102,241,0.3)"}`,color:going?"#4ade80":"#a5b4fc",background:going?"rgba(34,197,94,0.1)":"rgba(99,102,241,0.1)",cursor:"pointer",fontFamily:"inherit",fontWeight:600,flexShrink:0}}>{going?"✓ Going":"RSVP"}</button>
+                </div>
+                <div style={{display:"flex",flexDirection:"column",gap:3}}>
+                  <p style={{color:"#94a3b8",fontSize:12}}>📅 {ev.date}{ev.time&&" · "+ev.time}</p>
+                  {ev.location&&<p style={{color:"#94a3b8",fontSize:12}}>📍 {ev.location}</p>}
+                  {ev.description&&<p style={{color:"#64748b",fontSize:12,marginTop:2}}>{ev.description}</p>}
+                </div>
+                <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginTop:10}}>
+                  <div style={{display:"flex",alignItems:"center",gap:4}}>
+                    <span style={{fontSize:14}}>{host?.avatar}</span>
+                    <span style={{color:"#475569",fontSize:11}}>by {host?.preferred}</span>
+                  </div>
+                  <span style={{color:"#475569",fontSize:11}}>👥 {ev.attendees.length} going</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {showCreate&&<div onClick={e=>e.target===e.currentTarget&&setShowCreate(false)} style={{position:"fixed",inset:0,zIndex:50,background:"rgba(0,0,0,0.75)",display:"flex",alignItems:"flex-end",justifyContent:"center",padding:16}}>
+        <div style={{width:"100%",maxWidth:420,background:"#0d1929",border:"1px solid rgba(255,255,255,0.12)",borderRadius:20,padding:20,animation:"slideUp 0.3s ease"}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+            <h3 style={{fontFamily:"'Lora',serif",color:"white"}}>Create Event</h3>
+            <button onClick={()=>setShowCreate(false)} style={{color:"#64748b",fontSize:20,background:"none",border:"none",cursor:"pointer"}}>×</button>
+          </div>
+          <div style={{display:"flex",flexDirection:"column",gap:10}}>
+            <div><label style={S.label}>Event Title</label><input value={form.title} onChange={F("title")} placeholder="Give your event a name…" style={S.input}/></div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+              <div><label style={S.label}>Date</label><input type="date" value={form.date} onChange={F("date")} style={S.input}/></div>
+              <div><label style={S.label}>Time</label><input value={form.time} onChange={F("time")} placeholder="6:00 PM" style={S.input}/></div>
+            </div>
+            <div><label style={S.label}>Location</label><input value={form.location} onChange={F("location")} placeholder="Where is it?" style={S.input}/></div>
+            <div><label style={S.label}>Description</label><textarea value={form.description} onChange={F("description")} rows={3} placeholder="Tell people what to expect…" style={{...S.input,resize:"none"}}/></div>
+            <button onClick={create} style={{...S.btn,marginTop:4}}>Create Event 🎉</button>
+          </div>
+        </div>
+      </div>}
+    </div>
+  );
+}
+
+// ── MAIN APP ──────────────────────────────────────────────────────────────────
+function App(){
+  const [authUser,setAuthUser]=useState(null);
+  const [users,setUsers]=useState(MOCK_USERS);
+  const [requests,setRequests]=useState(MOCK_REQUESTS);
+  const [selectedReq,setSelectedReq]=useState(null);
+  const [showReqForm,setShowReqForm]=useState(false);
+  const [tab,setTab]=useState("map");
+  const [available,setAvailable]=useState(false);
+  const [viewingUser,setViewingUser]=useState(null);
+  const [editingProfile,setEditingProfile]=useState(false);
+  const [dmUser,setDmUser]=useState(null);
+  const [forums,setForums]=useState(INIT_FORUMS);
+  const [dms,setDms]=useState(INIT_DMS);
+  const [events,setEvents]=useState(EVENTS_INIT);
+  const [toast,setToast]=useState(null);
+
+  const showToast=msg=>{setToast(msg);setTimeout(()=>setToast(null),3000);};
+  const currentUser=users.find(u=>u.id===authUser?.id)||authUser;
+
+  if(!authUser)return <Auth onLogin={u=>{setAuthUser(u);}}/>;
+
+  const goTab=t=>{setTab(t);setViewingUser(null);setEditingProfile(false);};
+
+  const handleAccept=id=>{
+    setRequests(r=>r.map(req=>req.id===id?{...req,accepted:true}:req));
+    showToast("Help request accepted! 💚 Thank you for stepping up.");
+  };
+  const handleSubmitReq=form=>{
+    setRequests(r=>[...r,{id:Date.now(),userId:currentUser.id,area:form.area,level:form.level,category:form.category==="Other"?form.other:form.category,description:form.description,specificLocation:form.specificLocation||"Location shared after accept",fullReason:form.description,accepted:false,time:"just now"}]);
+    showToast("Help request sent to your community 🤝");
+  };
+  const handleSaveProfile=form=>{
+    setUsers(us=>us.map(u=>u.id===currentUser.id?{...u,...form}:u));
+    setAuthUser(prev=>({...prev,...form}));
+    setEditingProfile(false);
+    showToast("Profile updated ✨");
+  };
+  const handleAddFriend=targetId=>{
+    setUsers(us=>us.map(u=>{
+      if(u.id===currentUser.id){
+        const fr=u.friends||[];
+        const added=!fr.includes(targetId);
+        showToast(added?"Friend added! 👋":"Friend removed");
+        return{...u,friends:added?[...fr,targetId]:fr.filter(f=>f!==targetId)};
+      }
+      return u;
+    }));
+  };
+  const handleMessage=u=>{setDmUser(u);setTab("chat");};
+
+  const NAV=[
+    {key:"map",icon:"🗺️",label:"Map"},
+    {key:"community",icon:"👥",label:"People"},
+    {key:"chat",icon:"💬",label:"Chat"},
+    {key:"events",icon:"🎉",label:"Events"},
+    {key:"profile",icon:"👤",label:"Profile"},
+  ];
+
+  return (
+    <div style={{width:"100%",maxWidth:430,display:"flex",flexDirection:"column",height:"100vh",background:"#0a0f1e",fontFamily:"'DM Sans',sans-serif",position:"relative",overflow:"hidden"}}>
+      {toast&&<Toast msg={toast}/>}
+      {/* Header */}
+      <div style={{padding:"14px 16px 10px",display:"flex",alignItems:"center",justifyContent:"space-between",borderBottom:"1px solid rgba(255,255,255,0.06)",flexShrink:0}}>
+        <div>
+          <h1 style={{fontFamily:"'Lora',serif",color:"white",fontSize:20,fontWeight:700,letterSpacing:-0.5}}>Together 🤝</h1>
+          <p style={{color:"#334155",fontSize:11}}>Hello, {currentUser?.preferred||currentUser?.name?.split(" ")[0]}</p>
+        </div>
+        <button onClick={()=>setShowReqForm(true)} style={{padding:"8px 14px",borderRadius:20,background:"linear-gradient(135deg,#ef4444,#dc2626)",color:"white",border:"none",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",boxShadow:"0 2px 12px rgba(239,68,68,0.35)"}}>🆘 Need Help</button>
+      </div>
+
+      {/* Content */}
+      <div style={{flex:1,overflow:"hidden",position:"relative"}}>
+        {tab==="map"&&<MapTab requests={requests} onRequestClick={setSelectedReq} available={available} onToggleAvail={()=>{setAvailable(a=>{showToast(!a?"You're now visible as available 🌟":"You've gone offline");return!a;});}}/>}
+        {tab==="community"&&<CommunityTab users={users} currentUser={currentUser} onProfile={u=>{setViewingUser(u);setTab("profile");}} onMessage={handleMessage} onAddFriend={handleAddFriend}/>}
+        {tab==="chat"&&<ChatTab currentUser={currentUser} users={users} dmUser={dmUser} onCloseDM={()=>setDmUser(null)} forums={forums} setForums={setForums} dms={dms} setDms={setDms}/>}
+        {tab==="events"&&<EventsTab events={events} setEvents={setEvents} currentUser={currentUser} users={users}/>}
+        {tab==="profile"&&!editingProfile&&<ProfileView user={viewingUser||currentUser} isOwn={!viewingUser||viewingUser.id===currentUser.id} currentUser={currentUser} onEdit={()=>setEditingProfile(true)} onAddFriend={handleAddFriend} onMessage={handleMessage}/>}
+        {tab==="profile"&&editingProfile&&<EditProfile user={currentUser} onSave={handleSaveProfile} onBack={()=>setEditingProfile(false)}/>}
+      </div>
+
+      {/* Bottom Nav */}
+      <div style={{display:"flex",borderTop:"1px solid rgba(255,255,255,0.07)",background:"rgba(10,15,30,0.97)",backdropFilter:"blur(20px)",flexShrink:0}}>
+        {NAV.map(({key,icon,label})=>(
+          <button key={key} onClick={()=>goTab(key)} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:2,padding:"8px 4px",background:"none",border:"none",cursor:"pointer",fontFamily:"inherit"}}>
+            <span style={{fontSize:20}}>{icon}</span>
+            <span style={{fontSize:9,color:tab===key?"#a5b4fc":"#334155",fontWeight:tab===key?700:400,transition:"color 0.2s"}}>{label}</span>
+            {tab===key&&<div style={{width:16,height:2,borderRadius:2,background:"#6366f1"}}/>}
+          </button>
+        ))}
+      </div>
+
+      {/* Modals */}
+      {selectedReq&&<RequestModal request={selectedReq} onClose={()=>setSelectedReq(null)} onAccept={handleAccept}/>}
+      {showReqForm&&<RequestForm currentUser={currentUser} onSubmit={handleSubmitReq} onClose={()=>setShowReqForm(false)}/>}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
